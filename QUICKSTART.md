@@ -7,10 +7,10 @@ Get the C++23 Rolling Logger up and running in minutes!
 Create a file `main.cpp`:
 
 ```cpp
-#include "rolling_logger.hpp"
+#include "stdlog/logger.hpp"
 
 int main() {
-    RollingLogger logger;
+    stdlog::Logger logger;
     
     logger.info("Hello, World!");
     logger.debug("Debug message");
@@ -28,15 +28,15 @@ g++ -std=c++23 -o app main.cpp -lstdc++exp
 ## 2. Simple Configuration
 
 ```cpp
-#include "rolling_logger.hpp"
+#include "stdlog/logger.hpp"
 
 int main() {
-    RollingLogger::Config config;
+    stdlog::Logger::Config config;
     config.log_directory = "./my_logs";
     config.filename_prefix = "myapp";
     config.max_file_size = 5 * 1024 * 1024;  // 5 MB
     
-    RollingLogger logger(config);
+    stdlog::Logger logger(config);
     
     logger.info("Application started");
     logger.info("User {} logged in", "alice");
@@ -118,13 +118,14 @@ try {
 
 ## Configuration Defaults
 
-| Setting | Default |
-|---------|---------|
-| Log Directory | `./logs` |
-| Filename Prefix | `app` |
-| Max File Size | 10 MB |
-| Roll Interval | 24 hours |
-| Min Log Level | DEBUG |
+| Setting         | Default  |
+|-----------------|----------|
+| Log Directory   | `./logs` |
+| Filename Prefix | `app`    |
+| File Extension  | `.log`   |
+| Max File Size   | 10 MB    |
+| Roll Interval   | 24 hours |
+| Min Log Level   | INFO     |
 
 ## Compilation Commands
 

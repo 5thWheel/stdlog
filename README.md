@@ -25,10 +25,10 @@ A modern, header-only logging library for C++23 that supports rolling files base
 
 ## Installation
 
-Simply include `rolling_logger.hpp` in your project:
+Simply include `stdlog/logger.hpp` in your project:
 
 ```cpp
-#include "rolling_logger.hpp"
+#include "stdlog/logger.hpp"
 ```
 
 ## Usage
@@ -36,10 +36,10 @@ Simply include `rolling_logger.hpp` in your project:
 ### Basic Example
 
 ```cpp
-#include "rolling_logger.hpp"
+#include "stdlog/logger.hpp"
 
 int main() {
-    RollingLogger logger;
+    stdlog::Logger logger;
     
     logger.debug("Debug message");
     logger.info("Info message");
@@ -54,14 +54,14 @@ int main() {
 ### Custom Configuration
 
 ```cpp
-RollingLogger::Config config;
+stdlog::Logger::Config config;
 config.log_directory = "./logs";
 config.filename_prefix = "myapp";
 config.max_file_size = 10 * 1024 * 1024;  // 10 MB
 config.roll_time_interval = std::chrono::hours(24);
 config.min_level = LogLevel::DEBUG;
 
-RollingLogger logger(config);
+stdlog::Logger logger(config);
 ```
 
 ### Formatted Logging
@@ -98,12 +98,13 @@ std::println("Currently logging to: {}", current_file);
 
 ## Configuration Options
 
-### RollingLogger::Config
+### stdlog::Logger::Config
 
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | `log_directory` | `"./logs"` | Directory where log files are stored |
 | `filename_prefix` | `"app"` | Prefix for log filenames |
+| `filename_extension` | `"csv"` | Extension for filenames |
 | `max_file_size` | `10 * 1024 * 1024` (10 MB) | Maximum size before file rolling |
 | `roll_time_interval` | `24 hours` | Time interval for rolling files |
 | `min_level` | `LogLevel::DEBUG` | Minimum log level to output |
