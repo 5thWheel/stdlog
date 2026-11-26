@@ -1,9 +1,9 @@
 #pragma once
 
-#include <mutex>
 #include <chrono>
 #include <cstdio>
 #include <memory>
+#include <mutex>
 #include <string>
 //#include <filesystem>
 #include <string_view>
@@ -48,14 +48,14 @@
 
 #ifndef STDLOG_BEGIN_NAMESPACE
 #define STDLOG_BEGIN_NAMESPACE \
-namespace stdlog {  \
+namespace stdlog { \
 inline namespace v1 { \
 
 #endif
 
 #ifndef STDLOG_END_NAMESPACE
 #define STDLOG_END_NAMESPACE \
-	} \
+    } \
 }
 #endif
 
@@ -85,12 +85,12 @@ public:
 		std::chrono::hours roll_time_interval{ 24 }; // 24 hours
 		LogLevel min_level{ LogLevel::INFO };
 
-		friend class Logger;
+        friend class Logger;
 
-	private:
-		std::string get_filename_with_timestamp() const {
-			auto now = std::chrono::system_clock::now();
-			auto tp = std::chrono::time_point_cast<std::chrono::seconds>(now);
+      private:
+        std::string get_filename_with_timestamp() const {
+            auto now = std::chrono::system_clock::now();
+            auto tp = std::chrono::time_point_cast<std::chrono::seconds>(now);
 
 			return MAKE_STRING(
 #ifdef STDLOG_USE_SHORT_DATETIME
@@ -134,16 +134,16 @@ private:
 		}
 	}
 
-	void close_file() {
-		if (file) {
-			fclose(file);
-		}
+    void close_file() {
+        if (file) {
+            fclose(file);
+        }
 
-		file = NULL;
-	}
+        file = NULL;
+    }
 
-	void open_new_file() {
-		close_file();
+    void open_new_file() {
+        close_file();
 
 		//if (!fs::exists(config.log_directory)) {
 		//	fs::create_directories(config.log_directory);
@@ -154,29 +154,29 @@ private:
 				config.log_directory, std::strerror(errno));
 		}
 
-		current_filename = config.get_filename_with_timestamp();
-		file = std::fopen(current_filename.c_str(), "w");
+        current_filename = config.get_filename_with_timestamp();
+        file = std::fopen(current_filename.c_str(), "w");
 
-		if (file == NULL) {
+        if (file == NULL) {
 			PRINT_LINE(stderr, "Failed to open log file: {}", current_filename);
-		}
+        }
 
 		current_file_size = 0;
 		next_roll_time = std::chrono::system_clock::now() + config.roll_time_interval;
 	}
 
-	bool should_roll_by_size() const {
-		return current_file_size >= config.max_file_size;
-	}
+    bool should_roll_by_size() const {
+        return current_file_size >= config.max_file_size;
+    }
 
-	bool should_roll_by_time() const {
+    bool should_roll_by_time() const {
 		return std::chrono::system_clock::now() >= next_roll_time;
-	}
+    }
 
-	void check_and_roll() {
+    void check_and_roll() {
 		if (!file || should_roll_by_size() || should_roll_by_time()) {
-			open_new_file();
-		}
+            open_new_file();
+        }
 	}
 
 	// Strip the directory part from __FILE__ (no std::filesystem needed).
@@ -198,7 +198,7 @@ private:
 		std::fputc('\n', file);
 
 		current_file_size += message.length() + 1; // +1 for newline
-	}
+    }
 
 public:
 	explicit Logger(const Config& cfg = Config()) : config(cfg) {
