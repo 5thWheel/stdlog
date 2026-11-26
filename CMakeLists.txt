@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.23)
 
 project("stdlog" 
-	VERSION "1.0.0"
+	VERSION "1.1.0"
 	DESCRIPTION "Header-only C++20 Rolling File logger class based on fmtlib" 
 	LANGUAGES CXX
 )
@@ -16,17 +16,24 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-include(FetchContent)
+if(WIN32)
+	list(APPEND CMAKE_PREFIX_PATH "$ENV{VCPKG_PKG_ROOT}")
+elseif ("${CMAKE_SYSTEM_PROCESSOR}" STREQUAL "mipsel")
+	set(fmt_DIR "${TARGET_USR_LIB}/cmake/fmt")
+endif()
+find_package(fmt 12.2 REQUIRED)
 
-FetchContent_Declare(
-	fmt
-	GIT_REPOSITORY 	https://github.com/fmtlib/fmt.git
-	GIT_TAG			12.2.0
-	GIT_SHALLOW		TRUE
-	SOURCE_DIR 		"${CMAKE_SOURCE_DIR}/ext/fmt"
-)
-
-FetchContent_MakeAvailable(fmt)
+#include(FetchContent)
+#
+#FetchContent_Declare(
+#	fmt
+#	GIT_REPOSITORY 	https://github.com/fmtlib/fmt.git
+#	GIT_TAG			12.2.1
+#	GIT_SHALLOW		TRUE
+#	SOURCE_DIR 		"${CMAKE_SOURCE_DIR}/ext/fmt"
+#)
+#
+#FetchContent_MakeAvailable(fmt)
 
 include(GNUInstallDirs)
 

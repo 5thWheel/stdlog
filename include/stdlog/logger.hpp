@@ -5,12 +5,14 @@
 #include <cstdio>
 #include <memory>
 #include <string>
-#include <exception>
 #include <filesystem>
+#include <string_view>
+#include <version>
+#include <exception>
 #include <type_traits>
 
 #define STDLOG_VERSION_MAJOR 1
-#define STDLOG_VERSION_MINOR 0
+#define STDLOG_VERSION_MINOR 1
 #define STDLOG_VERSION_PATCH 0
 
 #if defined (__cpp_lib_print)
@@ -22,7 +24,6 @@
 #define APPEND_STRING   std::format_to
 #define FORMAT_STRING   std::format_string
 #else
-#define FMT_HEADER_ONLY
 #include <fmt/format.h>
 #include <fmt/chrono.h>
 #define PRINT			fmt::print
@@ -35,6 +36,13 @@
 namespace fs = std::filesystem;
 
 //#define STDLOG_USE_SHORT_DATETIME
+
+#if defined(__GNUC__)
+#define STDLOG_NOINLINE __attribute__((noinline))
+#else
+#define STDLOG_NOINLINE
+#endif
+
 
 #ifndef STDLOG_BEGIN_NAMESPACE
 #define STDLOG_BEGIN_NAMESPACE \
@@ -164,10 +172,23 @@ private:
 		}
 	}
 
+	// Strip the directory part from __FILE__ (no std::filesystem needed).
+	// constexpr, so the compiler can fold it when given a string literal.
+	static constexpr const char* base_name(const char* path) noexcept {
+		const char* name = path;
+		for (const char* p = path; *p; ++p)
+			if (*p == '/' || *p == '\\') name = p + 1;
+		return name;
+	}
+
 	void write_to_file(std::string_view message) {
 		check_and_roll();
 
-		PRINT_LINE(file, "{}", message);
+		if (!file) return;
+		//PRINT_LINE(file, "{}", message);
+
+		std::fwrite(message.data(), 1, message.size(), file);
+		std::fputc('\n', file);
 
 		current_file_size += message.length() + 1; // +1 for newline
 	}
@@ -191,37 +212,54 @@ public:
 	Logger(Logger&&) noexcept = default;
 	Logger& operator=(Logger&&) noexcept = default;
 
-	template<typename... Args>
-	void log(LogLevel level, const char* source_file, const char* source_function, const size_t source_line_no, 
-		FORMAT_STRING<Args...> fmt, Args&&... args) {
-		if (!is_logged(level)) {
-			return;
-		}
+	STDLOG_NOINLINE
+	void vlog(LogLevel level, 
+		const char* source_file, const char* source_function, const size_t source_line_no, 
+		fmt::string_view format_str, fmt::format_args args
+	)
+	{
+		if (!is_logged(level)) return;
 
+		auto tp = std::chrono::time_point_cast<std::chrono::seconds>(std::chrono::system_clock::now());
+
+		// Build "<timestamp> [file:func:line] [LEVEL] <message>" in one buffer.
+		// memory_buffer keeps 500 bytes on the stack; it only allocates for longer lines.
+		fmt::memory_buffer buf;
+		fmt::format_to(fmt::appender(buf), "{:%F %T} [{}:{}:{}] [{}] ",
+			tp, base_name(source_file), source_function, source_line_no,
+			level_string(level));
+		fmt::vformat_to(fmt::appender(buf), format_str, args);
+
+		const std::string_view message(buf.data(), buf.size());
+
+		// Formatting happens outside the lock; only the output is serialized.
 		std::lock_guard<std::mutex> lock(write_mutex);
 
-		auto now = std::chrono::system_clock::now();
-
-		auto tp = std::chrono::time_point_cast<std::chrono::seconds>(now);
-
-		std::string message = MAKE_STRING("{:%F %T} [{}:{}:{}] [{}] {}", tp,
-			fs::path(source_file).filename().string(), source_function, source_line_no,
-			level_string(level),
-			MAKE_STRING(fmt, std::forward<Args>(args)...)
-		);
-
-		// Print to console
 #ifdef _DEBUG
-		bool print_to_console = true;
+		const bool print_to_console = true;
 #else
-		bool print_to_console = config.min_level < stdlog::LogLevel::INFO;
+		const bool print_to_console = config.min_level < LogLevel::INFO;
 #endif
-		if (print_to_console) {
-			PRINT_LINE("{}{}\033[0m", level_color(level), message);
+		if (print_to_console)
+		{
+			const std::string_view color = level_color(level);
+			std::fwrite(color.data(), 1, color.size(), stdout);
+			std::fwrite(message.data(), 1, message.size(), stdout);
+			std::fputs("\033[0m\n", stdout);
 		}
 
 		// Write to file
 		write_to_file(message);
+	}
+
+	// Thin wrapper: the format string is still checked at compile time, and each
+	// instantiation only builds a small argument array and makes one call.
+	template<typename... Args>
+	void log(LogLevel level, const char* source_file, const char* source_function, const size_t source_line_no, FORMAT_STRING<Args...> format_str, Args&&... args) 
+	{
+		if (!is_logged(level)) return;
+
+		vlog(level, source_file, source_function, source_line_no, format_str.get(), fmt::make_format_args(args...));
 	}
 
 	bool is_logged(LogLevel level) const {
@@ -262,7 +300,14 @@ inline bool is_logged(stdlog::LogLevel level) {
 
 STDLOG_END_NAMESPACE
 
-#define STDLOG_RECORD(LEVEL, fmt, ...)	stdlog::the_logger->log(LEVEL, __FILE__, __func__, __LINE__, fmt __VA_OPT__(,) __VA_ARGS__)
+// GCC 12+ and Clang provide __FILE_NAME__ (the base name, known at compile time).
+#ifdef __FILE_NAME__
+#define STDLOG_FILE __FILE_NAME__
+#else
+#define STDLOG_FILE __FILE__
+#endif
+
+#define STDLOG_RECORD(LEVEL, fmt, ...)	stdlog::the_logger->log(LEVEL, STDLOG_FILE, __func__, __LINE__, fmt __VA_OPT__(,) __VA_ARGS__)
 
 #define log_trace(fmt,...)      STDLOG_RECORD(stdlog::LogLevel::TRACE, fmt __VA_OPT__(,) __VA_ARGS__)
 #define log_debug(fmt,...)      STDLOG_RECORD(stdlog::LogLevel::DEBUG, fmt __VA_OPT__(,) __VA_ARGS__)
