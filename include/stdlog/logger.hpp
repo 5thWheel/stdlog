@@ -5,14 +5,16 @@
 #include <cstdio>
 #include <memory>
 #include <string>
-#include <filesystem>
+//#include <filesystem>
 #include <string_view>
 #include <version>
-#include <exception>
+//#include <exception>
 #include <type_traits>
 
+#include "fsx.hpp"
+
 #define STDLOG_VERSION_MAJOR 1
-#define STDLOG_VERSION_MINOR 1
+#define STDLOG_VERSION_MINOR 2
 #define STDLOG_VERSION_PATCH 0
 
 #if defined (__cpp_lib_print)
@@ -33,7 +35,7 @@
 #define FORMAT_STRING   fmt::format_string
 #endif
 
-namespace fs = std::filesystem;
+//namespace fs = std::filesystem;
 
 //#define STDLOG_USE_SHORT_DATETIME
 
@@ -143,8 +145,13 @@ private:
 	void open_new_file() {
 		close_file();
 
-		if (!fs::exists(config.log_directory)) {
-			fs::create_directories(config.log_directory);
+		//if (!fs::exists(config.log_directory)) {
+		//	fs::create_directories(config.log_directory);
+		//}
+
+		if (!fsx::create_directories(config.log_directory)) {
+			PRINT_LINE(stderr, "Cannot create log directory '{}': {}",
+				config.log_directory, std::strerror(errno));
 		}
 
 		current_filename = config.get_filename_with_timestamp();
@@ -215,9 +222,7 @@ public:
 	STDLOG_NOINLINE
 	void vlog(LogLevel level, 
 		const char* source_file, const char* source_function, const size_t source_line_no, 
-		fmt::string_view format_str, fmt::format_args args
-	)
-	{
+		fmt::string_view format_str, fmt::format_args args) {
 		if (!is_logged(level)) return;
 
 		auto tp = std::chrono::time_point_cast<std::chrono::seconds>(std::chrono::system_clock::now());
@@ -240,8 +245,7 @@ public:
 #else
 		const bool print_to_console = config.min_level < LogLevel::INFO;
 #endif
-		if (print_to_console)
-		{
+		if (print_to_console) {
 			const std::string_view color = level_color(level);
 			std::fwrite(color.data(), 1, color.size(), stdout);
 			std::fwrite(message.data(), 1, message.size(), stdout);
@@ -255,8 +259,7 @@ public:
 	// Thin wrapper: the format string is still checked at compile time, and each
 	// instantiation only builds a small argument array and makes one call.
 	template<typename... Args>
-	void log(LogLevel level, const char* source_file, const char* source_function, const size_t source_line_no, FORMAT_STRING<Args...> format_str, Args&&... args) 
-	{
+	void log(LogLevel level, const char* source_file, const char* source_function, const size_t source_line_no, FORMAT_STRING<Args...> format_str, Args&&... args) {
 		if (!is_logged(level)) return;
 
 		vlog(level, source_file, source_function, source_line_no, format_str.get(), fmt::make_format_args(args...));
@@ -287,10 +290,10 @@ public:
 	}
 };
 
-template <std::derived_from<std::exception> Exception, typename... Args>
-Exception except(FORMAT_STRING<Args...> fmt, Args&&... args) {
-	return Exception(MAKE_STRING(fmt, std::forward<Args>(args)...));
-}
+//template <std::derived_from<std::exception> Exception, typename... Args>
+//Exception except(FORMAT_STRING<Args...> fmt, Args&&... args) {
+//	return Exception(MAKE_STRING(fmt, std::forward<Args>(args)...));
+//}
 
 extern std::unique_ptr<stdlog::Logger> the_logger;
 
