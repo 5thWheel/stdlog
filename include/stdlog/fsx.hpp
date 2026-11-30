@@ -18,7 +18,9 @@
 #include <unistd.h>     // access
 #endif
 
-namespace fsx {
+// Nested in stdlog so it cannot clash with another fsx.hpp (e.g. Settings/fsx.hpp)
+// that defines the same functions in a top-level `fsx` namespace.
+namespace stdlog::fsx {
 
 #if defined(_WIN32)
     inline constexpr char preferred_separator = '\\';
@@ -154,4 +156,4 @@ namespace fsx {
         return detail::make_one(p.c_str());
     }
 
-} // namespace fsx
+} // namespace stdlog::fsx

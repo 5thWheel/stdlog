@@ -149,7 +149,7 @@ private:
 		//	fs::create_directories(config.log_directory);
 		//}
 
-		if (!fsx::create_directories(config.log_directory)) {
+		if (!::stdlog::fsx::create_directories(config.log_directory)) {
 			PRINT_LINE(stderr, "Cannot create log directory '{}': {}",
 				config.log_directory, std::strerror(errno));
 		}
