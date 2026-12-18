@@ -13,7 +13,7 @@
 #include "fsx.hpp"
 
 #define STDLOG_VERSION_MAJOR 1
-#define STDLOG_VERSION_MINOR 3
+#define STDLOG_VERSION_MINOR 4
 #define STDLOG_VERSION_PATCH 0
 
 #if defined (__cpp_lib_print)
@@ -32,10 +32,6 @@
 #define APPEND_STRING   fmt::format_to
 #define FORMAT_STRING   fmt::format_string
 #endif
-
-//namespace fs = std::filesystem;
-
-//#define STDLOG_USE_SHORT_DATETIME
 
 #if defined(__GNUC__)
 #define STDLOG_NOINLINE __attribute__((noinline))
@@ -77,15 +73,15 @@ struct TimeString {
 /// Returns an empty string if `t` cannot be converted or the result does not fit.
 inline TimeString format_time(std::time_t t, const char* format = "%F %T") noexcept {
 	TimeString out;
-	std::tm tm_utc{};
+	std::tm tm_local{};
 #if defined(_WIN32)
-	if (gmtime_s(&tm_utc, &t) != 0)
+	if (localtime_s(&tm_local, &t) != 0)
 		return out;
 #else
-	if (gmtime_r(&t, &tm_utc) == nullptr)
+	if (localtime_r(&t, &tm_local) == nullptr)
 		return out;
 #endif
-	out.len = std::strftime(out.str, sizeof(out.str), format, &tm_utc);
+	out.len = std::strftime(out.str, sizeof(out.str), format, &tm_local);
 	return out;
 }
 
@@ -251,8 +247,8 @@ public:
 	Logger& operator=(Logger&&) noexcept = default;
 
 	STDLOG_NOINLINE
-	void vlog(LogLevel level, 
-		const char* source_file, const char* source_function, const size_t source_line_no, 
+	void vlog(LogLevel level,
+		const char* source_file, const char* source_function, const size_t source_line_no,
 		fmt::string_view format_str, fmt::format_args args) {
 		if (!is_logged(level)) return;
 
