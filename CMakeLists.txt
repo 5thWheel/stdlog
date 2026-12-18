@@ -18,8 +18,8 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 if(WIN32)
 	list(APPEND CMAKE_PREFIX_PATH "$ENV{VCPKG_PKG_ROOT}")
-elseif ("${CMAKE_SYSTEM_PROCESSOR}" STREQUAL "mipsel")
-	set(fmt_DIR "${TARGET_USR_LIB}/cmake/fmt")
+#elseif ("${CMAKE_SYSTEM_PROCESSOR}" STREQUAL "mipsel")
+#	set(fmt_DIR "${TARGET_USR_LIB}/cmake/fmt")
 endif()
 find_package(fmt 12.2 REQUIRED)
 
@@ -74,11 +74,9 @@ if (BUILD_TESTING)
 	add_executable(logger_example advanced_example.cpp)
 
 	target_compile_definitions(logger_example PRIVATE 
-		"$<$<CONFIG:Debug>:"
-			"_CRT_SECURE_NO_WARNINGS"
-			"_DEBUG"
-		">"
-		"$<$<CONFIG:Release>:NDEBUG>"
+		$<$<CONFIG:Debug>:_DEBUG>
+		$<$<CONFIG:Release>:NDEBUG>
+#		"_CRT_SECURE_NO_WARNINGS"
 		"_CONSOLE"
 		"UNICODE"
 		"_UNICODE"

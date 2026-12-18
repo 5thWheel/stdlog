@@ -2,19 +2,18 @@
 
 #include <chrono>
 #include <cstdio>
+#include <ctime>
 #include <memory>
 #include <mutex>
 #include <string>
-//#include <filesystem>
 #include <string_view>
 #include <version>
-//#include <exception>
 #include <type_traits>
 
 #include "fsx.hpp"
 
 #define STDLOG_VERSION_MAJOR 1
-#define STDLOG_VERSION_MINOR 2
+#define STDLOG_VERSION_MINOR 3
 #define STDLOG_VERSION_PATCH 0
 
 #if defined (__cpp_lib_print)
@@ -27,7 +26,6 @@
 #define FORMAT_STRING   std::format_string
 #else
 #include <fmt/format.h>
-#include <fmt/chrono.h>
 #define PRINT			fmt::print
 #define PRINT_LINE      fmt::println
 #define MAKE_STRING     fmt::format
@@ -62,6 +60,43 @@ inline namespace v1 { \
 
 STDLOG_BEGIN_NAMESPACE
 
+/// Formatted date/time held in a fixed buffer: no heap allocation.
+struct TimeString {
+	char str[32]{};
+	std::size_t len = 0;
+
+	std::string_view view() const noexcept { return { str, len }; }
+	const char* c_str() const noexcept { return str; }
+	operator std::string_view() const noexcept { return view(); }
+};
+
+/// strftime-based replacement for fmt's chrono formatting, e.g. "{:%F %T}".
+/// Formats `t` in UTC, as fmt does for std::chrono::system_clock time points,
+/// so the output matches fmt::format("{:%F %T}", sys_seconds{...}).
+/// `format` takes strftime conversions; the default gives "YYYY-mm-dd HH:MM:SS".
+/// Returns an empty string if `t` cannot be converted or the result does not fit.
+inline TimeString format_time(std::time_t t, const char* format = "%F %T") noexcept {
+	TimeString out;
+	std::tm tm_utc{};
+#if defined(_WIN32)
+	if (gmtime_s(&tm_utc, &t) != 0)
+		return out;
+#else
+	if (gmtime_r(&t, &tm_utc) == nullptr)
+		return out;
+#endif
+	out.len = std::strftime(out.str, sizeof(out.str), format, &tm_utc);
+	return out;
+}
+
+/// Same as format_time(time_t), for a std::chrono::system_clock time point.
+template <class Duration>
+inline TimeString format_time(std::chrono::time_point<std::chrono::system_clock, Duration> tp,
+	const char* format = "%F %T") noexcept {
+	return format_time(std::chrono::system_clock::to_time_t(
+		std::chrono::time_point_cast<std::chrono::system_clock::duration>(tp)), format);
+}
+
 enum class LogLevel {
 	NONE,
 	TRACE,
@@ -89,16 +124,16 @@ public:
 
       private:
         std::string get_filename_with_timestamp() const {
-            auto now = std::chrono::system_clock::now();
-            auto tp = std::chrono::time_point_cast<std::chrono::seconds>(now);
-
-			return MAKE_STRING(
+			const TimeString stamp = format_time(std::time(nullptr),
 #ifdef STDLOG_USE_SHORT_DATETIME
-				"{}/{}_{:%y%m%d_%H%M}{}",
+				"%y%m%d_%H%M"
 #else
-				"{}/{}_{:%Y%m%d_%H%M%S}{}",
+				"%Y%m%d_%H%M%S"
 #endif
-				log_directory, filename_prefix, tp, filename_extension);
+			);
+
+			return MAKE_STRING("{}/{}_{}{}",
+				log_directory, filename_prefix, stamp.view(), filename_extension);
 		}
 	};
 
@@ -144,10 +179,6 @@ private:
 
     void open_new_file() {
         close_file();
-
-		//if (!fs::exists(config.log_directory)) {
-		//	fs::create_directories(config.log_directory);
-		//}
 
 		if (!::stdlog::fsx::create_directories(config.log_directory)) {
 			PRINT_LINE(stderr, "Cannot create log directory '{}': {}",
@@ -225,13 +256,13 @@ public:
 		fmt::string_view format_str, fmt::format_args args) {
 		if (!is_logged(level)) return;
 
-		auto tp = std::chrono::time_point_cast<std::chrono::seconds>(std::chrono::system_clock::now());
+		const TimeString stamp = format_time(std::time(nullptr));  // "YYYY-mm-dd HH:MM:SS" (UTC)
 
 		// Build "<timestamp> [file:func:line] [LEVEL] <message>" in one buffer.
 		// memory_buffer keeps 500 bytes on the stack; it only allocates for longer lines.
 		fmt::memory_buffer buf;
-		fmt::format_to(fmt::appender(buf), "{:%F %T} [{}:{}:{}] [{}] ",
-			tp, base_name(source_file), source_function, source_line_no,
+		fmt::format_to(fmt::appender(buf), "{} [{}:{}:{}] [{}] ",
+			stamp.view(), base_name(source_file), source_function, source_line_no,
 			level_string(level));
 		fmt::vformat_to(fmt::appender(buf), format_str, args);
 
